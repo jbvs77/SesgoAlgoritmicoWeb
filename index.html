@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Explorador de Sesgo Algorítmico</title>
+    <!-- Bootstrap CSS CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" xintegrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    
+    <!-- Chosen Palette: Bootstrap Warning/Light/Dark (Orange/Yellow Accent) -->
+    <!-- Application Structure Plan: La SPA utiliza un diseño de página única de desplazamiento vertical con un encabezado fijo para la navegación (¿Qué es?, ¿Cómo Ocurre?, Impacto Real, ¿Cómo se Corrige?). Esta estructura se eligió sobre un diseño de pestañas o dashboard porque permite al usuario seguir el argumento lógico del ensayo (Introducción -> Problema -> Causa -> Efecto -> Solución) al tiempo que permite la exploración no lineal a través de la navegación. Las interacciones clave son un diagrama HTML/CSS para el "Origen del Sesgo" (hacer clic para revelar subcausas) y tarjetas expandibles para el "Impacto Real". Este diseño transforma el texto denso en una exploración guiada e interactiva, priorizando la comprensión del usuario de las *conexiones* entre los conceptos. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: "Origen del Sesgo" (Trilogía: Datos, Diseño, Humanos). -> Goal: Organizar/Explicar. -> Viz/Method: Diagrama interactivo HTML/CSS (3 cajas primarias clicables). -> Interaction: Clic en una caja (ej. "Datos") revela sus subpuntos ("Histórico", "Representación") con explicaciones de texto. -> Justification: Hace que el marco teórico central del ensayo ("Trilogía") sea explorable y menos intimidante que un muro de texto. -> Method: HTML/CSS/JS (toggle class).
+        - Report Info: "Impacto Social" (Ejemplos de Justicia, Salud, Finanzas). -> Goal: Comparar/Informar. -> Viz/Method: Cuadrícula de tarjetas de 3 columnas con iconos Unicode (⚖️, ❤️, 🏦). -> Interaction: Las tarjetas tienen un botón "Leer más" que expande la tarjeta para mostrar el texto completo del ejemplo. -> Justification: Presenta las consecuencias del mundo real de una manera visualmente organizada y paralela, permitiendo a los usuarios sumergirse en el ejemplo que más les interese. -> Method: HTML/CSS/JS (toggle height/class).
+        - Charts (Chart.js/Plotly): No utilizados. Justification: El ensayo fuente es 100% cualitativo y analítico. No hay datos cuantitativos (estadísticas, métricas, números) para visualizar en un gráfico. Crear un gráfico sería una fabricación y tergiversaría el material fuente. Las "visualizaciones" de la aplicación son estructurales y diagramáticas (HTML/CSS), que es la forma más efectiva de presentar la información conceptual del ensayo.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        /* Custom styles to handle the smooth transition, similar to the previous version */
+        body {
+            padding-top: 56px; /* Space for fixed navbar */
+            background-color: #f8f9fa; /* light gray background */
+        }
+        .nav-link.active {
+            background-color: var(--bs-warning);
+            color: white !important;
+            font-weight: 600;
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+        }
+        
+        .trilogy-box, .impact-card {
+            transition: transform 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
+        }
+        .trilogy-box:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15) !important;
+        }
+
+        .trilogy-content, .impact-card-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out;
+        }
+        .trilogy-content.expanded, .impact-card-content.expanded {
+            max-height: 1000px; /* Large enough value to cover content */
+        }
+    </style>
+</head>
+<body data-bs-spy="scroll" data-bs-target="#main-nav" data-bs-offset="56" tabindex="0">
+
+    <!-- Fixed Header/Navigation -->
+    <nav class="navbar navbar-expand-md navbar-light bg-white fixed-top shadow-sm border-bottom" id="main-nav">
+        <div class="container-xl">
+            <a class="navbar-brand text-warning fw-bold" href="#intro">Sesgo en IA</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#que-es" data-section="que-es">¿Qué es?</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#como-ocurre" data-section="como-ocurre">¿Cómo Ocurre?</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#impacto" data-section="impacto">Impacto Real</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#correccion" data-section="correccion">¿Cómo se Corrige?</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main>
+        <!-- Intro Section -->
+        <section id="intro" class="py-5 text-center bg-light">
+            <div class="container-xl py-5">
+                <div class="row justify-content-center">
+                    <div class="col-lg-10">
+                        <h1 class="display-3 fw-bold text-warning mb-4">La IA como Espejo de la Sociedad</h1>
+                        <p class="lead text-secondary mb-4">
+                            La Inteligencia Artificial puede reproducir y amplificar las desigualdades sociales existentes. Esta aplicación interactiva explora el <strong>sesgo algorítmico</strong>: cómo se origina, su impacto en la vida real y quién es responsable de corregirlo.
+                        </p>
+                        <p class="h5 text-dark">
+                            Tesis: <span class="fw-normal">La falta de diversidad en datos y equipos convierte a la IA en un espejo de las desigualdades, exigiendo procesos éticos rigurosos para evitar la discriminación.</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Qué es Section -->
+        <section id="que-es" class="py-5">
+            <div class="container-xl">
+                <h2 class="text-center mb-5 display-5 fw-bold">¿Qué es el Sesgo Algorítmico?</h2>
+                <p class="text-center text-secondary mb-5">
+                    Para entender el problema, primero debemos definir los conceptos clave. El sesgo algorítmico no es un error aleatorio; es un patrón sistemático que conduce a la discriminación, incluso si no es intencional.
+                </p>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="card p-4 shadow-sm h-100 border-0">
+                            <h3 class="text-warning mb-3">1. Sesgo Algorítmico</h3>
+                            <p class="text-secondary">
+                                Son desviaciones <strong>sistemáticas e injustas</strong> en los resultados de un sistema de IA. Es un <strong>patrón consistente</strong> que favorece a un grupo demográfico mientras perjudica a otro (ej. minorías raciales, mujeres).
+                            </p>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card p-4 shadow-sm h-100 border-0">
+                            <h3 class="text-warning mb-3">2. Discriminación Algorítmica</h3>
+                            <p class="text-secondary">
+                                Es la materialización o el <strong>resultado</strong> del sesgo. A diferencia de la discriminación humana, es sistemática y escalable: un algoritmo puede afectar a millones de personas de forma instantánea y constante.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-5 alert alert-warning border-start border-5 border-warning-subtle py-4" role="alert">
+                    <h4 class="alert-heading text-warning-emphasis">La Perspectiva Ética (UNESCO)</h4>
+                    <p class="text-dark">
+                        La UNESCO, en su <strong>Recomendación sobre la Ética de la IA</strong> (2021), subraya que la tecnología no es neutral. Llama a los Estados a implementar políticas para "evitar que los algoritmos produzcan sesgos y prejuicios" y garantizar la "igualdad de género y diversidad", basándose en la justicia y la no discriminación.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cómo Ocurre Section (Interactive Diagram) -->
+        <section id="como-ocurre" class="py-5 bg-white">
+            <div class="container-xl">
+                <h2 class="text-center mb-5 display-5 fw-bold">¿Cómo Ocurre? La Trilogía de la Injusticia</h2>
+                <p class="text-center text-secondary mb-5">
+                    El sesgo no aparece mágicamente. Se introduce en tres etapas clave del desarrollo de la IA. Haz clic en cada componente para explorar cómo contribuye al problema.
+                </p>
+                
+                <div class="row g-4 justify-content-center">
+                    <!-- Datos Box -->
+                    <div class="col-12">
+                        <div class="trilogy-box card p-4 shadow-sm border-0 bg-light-subtle cursor-pointer" data-target="trilogy-datos">
+                            <h3 class="h4 fw-bold text-dark mb-0">1. Los Datos (El Espejo Histórico)</h3>
+                            <p class="text-secondary mb-0">La fuente más crítica. Los algoritmos aprenden de los patrones que les presentamos.</p>
+                        </div>
+                        <div id="trilogy-datos" class="trilogy-content ms-4 ms-md-5 ps-4 border-start border-3 border-warning py-3">
+                            <div class="p-3 bg-white rounded shadow-sm mb-3">
+                                <h4>Sesgo Histórico</h4>
+                                <p class="text-sm text-secondary mb-0">Ocurre cuando los datos reflejan desigualdades pasadas. Si un sistema aprende de datos de contratación históricos de una industria dominada por hombres, aprenderá que "ser hombre" es un predictor de éxito. (Ej. Sistema de reclutamiento de Amazon).</p>
+                            </div>
+                            <div class="p-3 bg-white rounded shadow-sm">
+                                <h4>Sesgo de Representación</h4>
+                                <p class="text-sm text-secondary mb-0">Sucede cuando un grupo está insuficientemente representado. Un sistema de reconocimiento facial entrenado principalmente con rostros blancos tendrá una tasa de error drásticamente mayor al identificar a personas de piel oscura.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Diseño Box -->
+                    <div class="col-12">
+                        <div class="trilogy-box card p-4 shadow-sm border-0 bg-light-subtle cursor-pointer" data-target="trilogy-diseno">
+                            <h3 class="h4 fw-bold text-dark mb-0">2. El Diseño (La Injusticia Codificada)</h3>
+                            <p class="text-secondary mb-0">Las decisiones humanas sobre cómo funciona el algoritmo pueden introducir sesgos.</p>
+                        </div>
+                        <div id="trilogy-diseno" class="trilogy-content ms-4 ms-md-5 ps-4 border-start border-3 border-warning py-3">
+                            <div class="p-3 bg-white rounded shadow-sm mb-3">
+                                <h4>Sesgo de Evaluación</h4>
+                                <p class="text-sm text-secondary mb-0">Se produce cuando la métrica de "éxito" es sesgada. Si un sistema de reincidencia criminal mide "arrestos" (variable sesgada por la vigilancia policial) en lugar de "crímenes cometidos", perpetuará el sesgo policial.</p>
+                            </div>
+                            <div class="p-3 bg-white rounded shadow-sm">
+                                <h4>Sesgo de Proxy</h4>
+                                <p class="text-sm text-secondary mb-0">Ocurre cuando una variable neutral (como el código postal) actúa como sustituto (<strong>proxy</strong>) de una sensible (como la raza). Un sistema puede negar préstamos basándose en el código postal, replicando la discriminación racial (<strong>redlining</strong>).</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Humanos Box -->
+                    <div class="col-12">
+                        <div class="trilogy-box card p-4 shadow-sm border-0 bg-light-subtle cursor-pointer" data-target="trilogy-humanos">
+                            <h3 class="h4 fw-bold text-dark mb-0">3. Los Humanos (La Visión Limitada)</h3>
+                            <p class="text-secondary mb-0">Los equipos que crean la IA son un factor determinante.</p>
+                        </div>
+                        <div id="trilogy-humanos" class="trilogy-content ms-4 ms-md-5 ps-4 border-start border-3 border-warning py-3">
+                            <div class="p-3 bg-white rounded shadow-sm">
+                                <h4>Equipos No Diversos</h4>
+                                <p class="text-sm text-secondary mb-0">Si los equipos de desarrollo carecen de diversidad, es probable que introduzcan <strong>sesgos inconscientes</strong>. Un equipo homogéneo puede no percibir que los datos están cargados, diseñar métricas de éxito que solo reflejan sus valores, o no anticipar el impacto en grupos marginados.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Impacto Section (Expandable Cards) -->
+        <section id="impacto" class="py-5">
+            <div class="container-xl">
+                <h2 class="text-center mb-5 display-5 fw-bold">Impacto Real: Discriminación a Escala</h2>
+                <p class="text-center text-secondary mb-5">
+                    El problema no es teórico. El sesgo algorítmico tiene <strong>consecuencias directas y perjudiciales</strong> en la vida de las personas, amplificando las desigualdades al darles una apariencia de objetividad matemática.
+                </p>
+                <div class="row row-cols-1 row-cols-md-3 g-4">
+                    
+                    <!-- Justicia Penal Card -->
+                    <div class="col">
+                        <div class="card impact-card shadow-lg h-100 border-0 overflow-hidden">
+                            <div class="card-body p-4">
+                                <span class="fs-1 d-block mb-3" role="img" aria-label="Balanza de la justicia">⚖️</span>
+                                <h3 class="card-title h4 fw-bold text-dark">Justicia Penal</h3>
+                                <p class="card-text text-secondary">Sistemas de evaluación de riesgos (como <strong>COMPAS</strong> en EE. UU.) han demostrado etiquetar erróneamente a acusados afroamericanos...</p>
+                                <button class="btn btn-sm btn-link text-warning p-0 impact-toggle" data-target="impact-1">Leer más</button>
+                            </div>
+                            <div id="impact-1" class="impact-card-content px-4 pb-4">
+                                <p class="text-sm text-secondary">
+                                    Sistemas de evaluación de riesgos (como <strong>COMPAS</strong> en EE. UU.) han demostrado etiquetar erróneamente a acusados afroamericanos como de "alto riesgo" con el doble de frecuencia que a acusados blancos. Estas predicciones sesgadas influyen en las sentencias y la libertad condicional, perpetuando la discriminación racial en el sistema judicial.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Salud Card -->
+                    <div class="col">
+                        <div class="card impact-card shadow-lg h-100 border-0 overflow-hidden">
+                            <div class="card-body p-4">
+                                <span class="fs-1 d-block mb-3" role="img" aria-label="Corazón">❤️</span>
+                                <h3 class="card-title h4 fw-bold text-dark">Salud y Acceso</h3>
+                                <p class="card-text text-secondary">Algoritmos de gestión de salud pueden subestimar la necesidad de atención de pacientes afroamericanos porque los <strong>datos históricos</strong>...</p>
+                                <button class="btn btn-sm btn-link text-warning p-0 impact-toggle" data-target="impact-2">Leer más</button>
+                            </div>
+                            <div id="impact-2" class="impact-card-content px-4 pb-4">
+                                <p class="text-sm text-secondary">
+                                    Algoritmos de gestión de salud pueden subestimar la necesidad de atención de pacientes afroamericanos porque los datos históricos reflejan un menor gasto en salud para ese grupo (debido a sesgos de acceso, no a menor necesidad). El algoritmo aprende a asignar recursos basándose en la desigualdad histórica, no en la equidad.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Servicios Financieros Card -->
+                    <div class="col">
+                        <div class="card impact-card shadow-lg h-100 border-0 overflow-hidden">
+                            <div class="card-body p-4">
+                                <span class="fs-1 d-block mb-3" role="img" aria-label="Banco">🏦</span>
+                                <h3 class="card-title h4 fw-bold text-dark">Servicios Financieros</h3>
+                                <p class="card-text text-secondary">Sistemas automatizados de calificación crediticia pueden usar "proxies" como el código postal para negar préstamos...</p>
+                                <button class="btn btn-sm btn-link text-warning p-0 impact-toggle" data-target="impact-3">Leer más</button>
+                            </div>
+                            <div id="impact-3" class="impact-card-content px-4 pb-4">
+                                <p class="text-sm text-secondary">
+                                    Sistemas automatizados de calificación crediticia pueden usar "proxies" como el código postal para negar préstamos, reforzando la segregación económica y limitando la <strong>movilidad social</strong> de personas en barrios históricamente marginados.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- Corrección Section -->
+        <section id="correccion" class="py-5 bg-light">
+            <div class="container-xl">
+                <h2 class="text-center mb-5 display-5 fw-bold">¿Cómo se Corrige? Una <strong>Responsabilidad Compartida</strong></h2>
+                <p class="text-center text-secondary mb-5">
+                    Corregir el sesgo no es tarea de un solo grupo. Requiere una <strong>estrategia colaborativa</strong> que involucra a quienes crean la tecnología, quienes la regulan y quienes la usan.
+                </p>
+                <div class="row row-cols-1 row-cols-md-3 g-4">
+                    <div class="col">
+                        <div class="card p-4 shadow-sm h-100 border-0">
+                            <h3 class="h4 text-warning fw-bold">Desarrolladores</h3>
+                            <p class="text-dark mb-3">Quienes construyen la IA tienen la <strong>primera línea de defensa</strong>.</p>
+                            <ul class="list-unstyled text-secondary small">
+                                <li>✓ Diversificación y curación de datos.</li>
+                                <li>✓ <strong>Auditoría activa de sesgos</strong>.</li>
+                                <li>✓ <strong>Transparencia y Explicabilidad (T&E)</strong>.</li>
+                                <li>✓ Fomentar equipos de desarrollo diversos.</li>
+                                <li>✓ Auditoría continua post-despliegue.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="card p-4 shadow-sm h-100 border-0">
+                            <h3 class="h4 text-warning fw-bold">Reguladores</h3>
+                            <p class="text-dark mb-3">Las iniciativas voluntarias son insuficientes; se necesita <strong>control</strong>.</p>
+                            <ul class="list-unstyled text-secondary small">
+                                <li>✓ Crear <strong>marcos normativos sólidos</strong> (ej. RIA de la UE).</li>
+                                <li>✓ Exigir supervisión humana significativa.</li>
+                                <li>✓ Garantizar la <strong>rendición de cuentas</strong>.</li>
+                                <li>✓ Asegurar el derecho a la reparación.</li>
+                                <li>✓ Gobernanza adaptativa y multipartita.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col">
+                        <div class="card p-4 shadow-sm h-100 border-0">
+                            <h3 class="h4 text-warning fw-bold">Ciudadanía</h3>
+                            <p class="text-dark mb-3">La sociedad debe ejercer una <strong>"ciudadanía crítica"</strong>.</p>
+                            <ul class="list-unstyled text-secondary small">
+                                <li>✓ Fomentar la <strong>alfabetización digital</strong>.</li>
+                                <li>✓ Entender la lógica de los algoritmos.</li>
+                                <li>✓ Reconocer los sesgos.</li>
+                                <li>✓ Exigir que la IA sea una <strong>herramienta de empoderamiento</strong>.</li>
+                                <li>✓ Participar en el debate público.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="bg-dark text-white">
+            <div class="container-xl py-5 text-center">
+                <h3 class="h4 text-white mb-3">Hacia una IA Ética y Equitativa</h3>
+                <p class="text-secondary col-lg-8 mx-auto">
+                    El sesgo algorítmico es un problema social disfrazado de problema técnico. Corregirlo requiere adoptar los principios de <strong>justicia, transparencia y rendición de cuentas</strong>. Solo a través de procesos éticos rigurosos podemos asegurar que la Inteligencia Artificial sea un instrumento de equidad y no un mero replicador de las desigualdades de ayer.
+                </p>
+                <p class="mt-4 small text-muted">
+                    Aplicación interactiva basada en el ensayo "Sesgo Algorítmico y Discriminación en la Era de la IA".
+                </p>
+            </div>
+        </footer>
+    </main>
+
+    <!-- Bootstrap JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" xintegrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // Logic for the interactive Trilogy Diagram (How it happens)
+            const trilogyBoxes = document.querySelectorAll('.trilogy-box');
+            trilogyBoxes.forEach(box => {
+                box.addEventListener('click', () => {
+                    const targetId = box.getAttribute('data-target');
+                    const targetContent = document.getElementById(targetId);
+                    
+                    // Collapse others
+                    document.querySelectorAll('.trilogy-content.expanded').forEach(openContent => {
+                        if (openContent.id !== targetId) {
+                            openContent.classList.remove('expanded');
+                        }
+                    });
+                    
+                    // Toggle current
+                    targetContent.classList.toggle('expanded');
+                });
+            });
+
+            // Logic for the expandable Impact Cards (Read more/less)
+            const impactToggles = document.querySelectorAll('.impact-toggle');
+            impactToggles.forEach(toggle => {
+                toggle.addEventListener('click', () => {
+                    const targetId = toggle.getAttribute('data-target');
+                    const targetContent = document.getElementById(targetId);
+                    const isExpanded = targetContent.classList.toggle('expanded');
+                    
+                    if (isExpanded) {
+                        toggle.textContent = 'Leer menos';
+                    } else {
+                        toggle.textContent = 'Leer más';
+                    }
+                });
+            });
+
+            // Active state management for fixed-top navbar (Bootstrap scrollspy handles this, but we add a custom touch for mobile/better highlighting)
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('section');
+            
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px',
+                threshold: 0.4 
+            };
+
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const id = entry.target.id;
+                        navLinks.forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('data-section') === id) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, observerOptions);
+
+            sections.forEach(section => {
+                if(section.id) {
+                    observer.observe(section);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
